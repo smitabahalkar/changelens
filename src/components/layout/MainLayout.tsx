@@ -1,23 +1,22 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Menu, ScanSearch } from 'lucide-react'
-import { Sidebar, type NavItemId } from './Sidebar.tsx'
-import '../../styles/App.css'
+import { Sidebar, type ScreenId } from './Sidebar.tsx'
 
-export interface AppLayoutProps {
+export interface MainLayoutProps {
   children: ReactNode
-  activeNav?: NavItemId
-  onSelectNav?: (id: NavItemId) => void
+  activeScreen?: ScreenId
+  onSelectScreen?: (screen: ScreenId) => void
 }
 
 /**
- * Shared responsive application shell with a persistent sidebar on desktop
- * and a collapsible drawer on mobile viewports.
+ * Shared application shell with a fixed left sidebar on desktop, responsive
+ * mobile drawer, and main content workspace.
  */
-export function AppLayout({
+export function MainLayout({
   children,
-  activeNav = 'dashboard',
-  onSelectNav,
-}: AppLayoutProps) {
+  activeScreen = 'dashboard',
+  onSelectScreen,
+}: MainLayoutProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
 
   useEffect(() => {
@@ -44,13 +43,13 @@ export function AppLayout({
       )}
 
       <Sidebar
-        activeNav={activeNav}
-        onSelectNav={onSelectNav}
+        activeScreen={activeScreen}
+        onSelectScreen={onSelectScreen}
         isOpen={isMobileMenuOpen}
         onClose={() => setIsMobileMenuOpen(false)}
       />
 
-      <div className="app-workspace">
+      <div className="main-workspace">
         <header className="mobile-topbar">
           <button
             type="button"
@@ -70,7 +69,7 @@ export function AppLayout({
           </div>
         </header>
 
-        <main className="app-main">{children}</main>
+        <main className="main-content">{children}</main>
       </div>
     </div>
   )

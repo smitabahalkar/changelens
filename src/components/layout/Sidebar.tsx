@@ -8,10 +8,10 @@ import {
   X,
 } from 'lucide-react'
 
-export type NavItemId = 'dashboard' | 'new-analysis' | 'history' | 'settings'
+export type ScreenId = 'dashboard' | 'new-analysis' | 'history' | 'settings'
 
 interface NavItem {
-  id: NavItemId
+  id: ScreenId
   label: string
   icon: LucideIcon
 }
@@ -24,24 +24,24 @@ const NAV_ITEMS: readonly NavItem[] = [
 ]
 
 export interface SidebarProps {
-  activeNav: NavItemId
-  onSelectNav?: (id: NavItemId) => void
+  activeScreen: ScreenId
+  onSelectScreen?: (screen: ScreenId) => void
   isOpen?: boolean
   onClose?: () => void
 }
 
 /**
- * Primary application navigation sidebar with brand mark, navigation links,
- * and workspace/user footer.
+ * Compact dark developer sidebar with ChangeLens brand mark, primary
+ * navigation links, and workspace/user footer.
  */
 export function Sidebar({
-  activeNav,
-  onSelectNav,
+  activeScreen,
+  onSelectScreen,
   isOpen = false,
   onClose,
 }: SidebarProps) {
-  const handleSelect = (id: NavItemId) => {
-    onSelectNav?.(id)
+  const handleSelect = (screen: ScreenId) => {
+    onSelectScreen?.(screen)
     onClose?.()
   }
 
@@ -73,7 +73,7 @@ export function Sidebar({
       <nav className="sidebar-nav" aria-label="Primary">
         <ul className="nav-list">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-            const isActive = activeNav === id
+            const isActive = activeScreen === id
             return (
               <li key={id}>
                 <button
@@ -102,8 +102,8 @@ export function Sidebar({
             CL
           </div>
           <div className="user-meta">
-            <span className="user-name">Engineering Team</span>
-            <span className="workspace-name">changelens-workspace</span>
+            <span className="user-name">Developer Workspace</span>
+            <span className="workspace-name">changelens-app</span>
           </div>
         </div>
       </div>
