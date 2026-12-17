@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { MainLayout } from '../components/layout/MainLayout.tsx'
 import type { ScreenId } from '../components/layout/Sidebar.tsx'
+import { NewAnalysis } from '../features/analysis/components/NewAnalysis.tsx'
 import { Dashboard } from '../features/dashboard/components/Dashboard.tsx'
 
-const SCREEN_LABELS: Record<Exclude<ScreenId, 'dashboard'>, string> = {
-  'new-analysis': 'New Analysis',
+const PLACEHOLDER_LABELS: Record<
+  Exclude<ScreenId, 'dashboard' | 'new-analysis'>,
+  string
+> = {
   history: 'Analysis History',
   settings: 'Settings',
 }
@@ -19,10 +22,16 @@ function App() {
       )
     }
 
+    if (activeScreen === 'new-analysis') {
+      return <NewAnalysis />
+    }
+
     return (
       <section className="placeholder-shell" aria-label="ChangeLens workspace">
         <h1 className="placeholder-title">ChangeLens</h1>
-        <p className="placeholder-subtitle">{SCREEN_LABELS[activeScreen]}</p>
+        <p className="placeholder-subtitle">
+          {PLACEHOLDER_LABELS[activeScreen]}
+        </p>
       </section>
     )
   }
