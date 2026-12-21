@@ -8,14 +8,15 @@ import {
   Loader2,
   Search,
 } from 'lucide-react'
-import type { PullRequestItem } from '../types/github.ts'
+import type { GitHubPullRequest } from '../types/github.ts'
 
 export interface PullRequestSelectProps {
-  repositoryFullName: string
-  pullRequests: readonly PullRequestItem[]
-  selectedPullRequest: PullRequestItem | null
-  onSelectPullRequest: (pullRequest: PullRequestItem) => void
+  repositoryFullName: string | null
+  pullRequests: readonly GitHubPullRequest[]
+  selectedPullRequest: GitHubPullRequest | null
+  onSelectPullRequest: (pullRequest: GitHubPullRequest) => void
   isLoading?: boolean
+  hasLoaded?: boolean
   error?: string | null
   onRetry?: () => void
   disabled?: boolean
@@ -23,7 +24,7 @@ export interface PullRequestSelectProps {
 
 /**
  * Section 3: Searchable dropdown of open pull requests for the selected
- * repository, supporting loading, empty, and error states.
+ * repository, supporting loading, empty, error/retry, and disabled states.
  */
 export function PullRequestSelect({
   repositoryFullName,
@@ -31,6 +32,7 @@ export function PullRequestSelect({
   selectedPullRequest,
   onSelectPullRequest,
   isLoading = false,
+  hasLoaded = false,
   error = null,
   onRetry,
   disabled = false,
@@ -42,6 +44,9 @@ export function PullRequestSelect({
 
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
+
+  const isTriggerDisabled =
+    disabled || !repositoryFullName || isLoading || !hasLoaded
 
   useEffect(() => {
     if (!isOpen) return
@@ -77,8 +82,8 @@ export function PullRequestSelect({
     return (
       `#${pr.number}`.includes(normalizedQuery) ||
       pr.title.toLowerCase().includes(normalizedQuery) ||
-      pr.sourceBranch.toLowerCase().includes(normalizedQuery) ||
-      pr.targetBranch.toLowerCase().includes(normalizedQuery) ||
+      pr.head_branch.toLowerCase().includes(normalizedQuery) ||
+      pr.base_branch.toLowerCase().includes(normalizedQuery) ||
       pr.author.toLowerCase().includes(normalizedQuery)
     )
   })
@@ -91,8 +96,12 @@ export function PullRequestSelect({
 
       {isLoading ? (
         <div className="state-box" role="status">
-          <Loader2 size={15} className="spin-icon" aria-hidden="true" />
-          <span>Loading open pull requests for {repositoryFullName}...</span>
+          <div className="state-box-message">
+            <Loader2 size={15} className="spin-icon" aria-hidden="true" />
+            <span>
+              Loading open pull requests for {repositoryFullName}...
+            </span>
+          </div>
         </div>
       ) : error ? (
         <div className="state-box state-box--error" role="alert">
@@ -101,17 +110,25 @@ export function PullRequestSelect({
             <span>{error}</span>
           </div>
           {onRetry && (
-            <button type="button" className="btn-secondary btn-compact" onClick={onRetry}>
+            <button
+              type="button"
+              className="btn-secondary btn-compact"
+              onClick={onRetry}
+            >
               Retry
             </button>
           )}
         </div>
-      ) : pullRequests.length === 0 ? (
+      ) : repositoryFullName && hasLoaded && pullRequests.length === 0 ? (
         <div className="state-box" role="status">
-          <GitPullRequest size={15} className="state-muted-icon" aria-hidden="true" />
-          <span>
-            No open pull requests found in {repositoryFullName}.
-          </span>
+          <div className="state-box-message">
+            <GitPullRequest
+              size={15}
+              className="state-muted-icon"
+              aria-hidden="true"
+            />
+            <span>No open pull requests found in {repositoryFullName}.</span>
+          </div>
         </div>
       ) : (
         <div className="searchable-select">
@@ -119,7 +136,7 @@ export function PullRequestSelect({
             id={triggerId}
             type="button"
             className="select-trigger"
-            disabled={disabled}
+            disabled={isTriggerDisabled}
             onClick={() => {
               setIsOpen((prev) => !prev)
               setQuery('')
@@ -135,14 +152,18 @@ export function PullRequestSelect({
               />
               {selectedPullRequest ? (
                 <span className="pr-trigger-label">
-                  <span className="pr-number">#{selectedPullRequest.number}</span>{' '}
+                  <span className="pr-number">
+                    #{selectedPullRequest.number}
+                  </span>{' '}
                   <span className="pr-trigger-title">
                     {selectedPullRequest.title}
                   </span>
                 </span>
               ) : (
                 <span className="select-placeholder">
-                  Choose an open pull request...
+                  {repositoryFullName
+                    ? 'Choose an open pull request...'
+                    : 'Select a repository first...'}
                 </span>
               )}
             </span>
@@ -156,7 +177,7 @@ export function PullRequestSelect({
             />
           </button>
 
-          {isOpen && (
+          {isOpen && !isTriggerDisabled && (
             <div
               className="dropdown-panel"
               role="dialog"
@@ -193,10 +214,10 @@ export function PullRequestSelect({
                   </div>
                 ) : (
                   filteredPullRequests.map((pr) => {
-                    const isSelected = selectedPullRequest?.id === pr.id
+                    const isSelected = selectedPullRequest?.number === pr.number
                     return (
                       <button
-                        key={pr.id}
+                        key={pr.number}
                         type="button"
                         role="option"
                         aria-selected={isSelected}
@@ -219,9 +240,9 @@ export function PullRequestSelect({
                           <div className="pr-option-meta">
                             <span className="branch-flow">
                               <GitBranch size={12} aria-hidden="true" />
-                              <code>{pr.sourceBranch}</code>
+                              <code>{pr.head_branch}</code>
                               <span aria-hidden="true">→</span>
-                              <code>{pr.targetBranch}</code>
+                              <code>{pr.base_branch}</code>
                             </span>
                             <span className="pr-author">@{pr.author}</span>
                           </div>

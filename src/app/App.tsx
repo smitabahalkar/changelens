@@ -14,31 +14,41 @@ const PLACEHOLDER_LABELS: Record<
 
 function App() {
   const [activeScreen, setActiveScreen] = useState<ScreenId>('dashboard')
+  const [hasVisitedNewAnalysis, setHasVisitedNewAnalysis] = useState(false)
 
-  const renderScreen = () => {
-    if (activeScreen === 'dashboard') {
-      return (
-        <Dashboard onNewAnalysis={() => setActiveScreen('new-analysis')} />
-      )
+  const handleSelectScreen = (screen: ScreenId) => {
+    setActiveScreen(screen)
+    if (screen === 'new-analysis') {
+      setHasVisitedNewAnalysis(true)
     }
-
-    if (activeScreen === 'new-analysis') {
-      return <NewAnalysis />
-    }
-
-    return (
-      <section className="placeholder-shell" aria-label="ChangeLens workspace">
-        <h1 className="placeholder-title">ChangeLens</h1>
-        <p className="placeholder-subtitle">
-          {PLACEHOLDER_LABELS[activeScreen]}
-        </p>
-      </section>
-    )
   }
 
   return (
-    <MainLayout activeScreen={activeScreen} onSelectScreen={setActiveScreen}>
-      {renderScreen()}
+    <MainLayout
+      activeScreen={activeScreen}
+      onSelectScreen={handleSelectScreen}
+    >
+      {activeScreen === 'dashboard' && (
+        <Dashboard onNewAnalysis={() => handleSelectScreen('new-analysis')} />
+      )}
+
+      {activeScreen !== 'dashboard' && activeScreen !== 'new-analysis' && (
+        <section className="placeholder-shell" aria-label="ChangeLens workspace">
+          <h1 className="placeholder-title">ChangeLens</h1>
+          <p className="placeholder-subtitle">
+            {PLACEHOLDER_LABELS[activeScreen]}
+          </p>
+        </section>
+      )}
+
+      {hasVisitedNewAnalysis && (
+        <div
+          hidden={activeScreen !== 'new-analysis'}
+          aria-hidden={activeScreen !== 'new-analysis'}
+        >
+          <NewAnalysis />
+        </div>
+      )}
     </MainLayout>
   )
 }

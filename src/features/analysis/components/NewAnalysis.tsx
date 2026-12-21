@@ -6,6 +6,7 @@ import {
   fetchRepositoryPullRequestFiles,
   fetchRepositoryPullRequests,
 } from '../../../services/githubApi.ts'
+import { executeAbortableRequest } from '../services/asyncRequest.ts'
 import { MOCK_GITHUB_ACCOUNTS } from '../services/mockGitHubData.ts'
 import type {
   GitHubAccount,
@@ -80,27 +81,21 @@ export function NewAnalysis() {
 
     const controller = new AbortController()
 
-    fetchGitHubRepositories(controller.signal)
-      .then((fetchedRepositories) => {
-        if (controller.signal.aborted) return
+    void executeAbortableRequest({
+      signal: controller.signal,
+      request: () => fetchGitHubRepositories(controller.signal),
+      fallbackErrorMessage: 'Failed to load repositories from GitHub.',
+      onSuccess: (fetchedRepositories) => {
         setRepositories(fetchedRepositories)
         setRepoError(null)
         setIsLoadingRepos(false)
-      })
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          return
-        }
-
-        const message =
-          error instanceof Error && error.message
-            ? error.message
-            : 'Failed to load repositories from GitHub.'
-
+      },
+      onError: (message) => {
         setRepositories([])
         setRepoError(message)
         setIsLoadingRepos(false)
-      })
+      },
+    })
 
     return () => {
       controller.abort()
@@ -116,29 +111,24 @@ export function NewAnalysis() {
 
     const controller = new AbortController()
 
-    fetchRepositoryPullRequests(owner, repoName, controller.signal)
-      .then((fetchedPullRequests) => {
-        if (controller.signal.aborted) return
+    void executeAbortableRequest({
+      signal: controller.signal,
+      request: () =>
+        fetchRepositoryPullRequests(owner, repoName, controller.signal),
+      fallbackErrorMessage: 'Failed to load pull requests from GitHub.',
+      onSuccess: (fetchedPullRequests) => {
         setPullRequests(fetchedPullRequests)
         setPrError(null)
         setHasLoadedPrs(true)
         setIsLoadingPrs(false)
-      })
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          return
-        }
-
-        const message =
-          error instanceof Error && error.message
-            ? error.message
-            : 'Failed to load pull requests from GitHub.'
-
+      },
+      onError: (message) => {
         setPullRequests([])
         setPrError(message)
         setHasLoadedPrs(false)
         setIsLoadingPrs(false)
-      })
+      },
+    })
 
     return () => {
       controller.abort()
@@ -154,32 +144,27 @@ export function NewAnalysis() {
 
     const controller = new AbortController()
 
-    fetchRepositoryPullRequestFiles(
-      owner,
-      repoName,
-      selectedPullRequest.number,
-      controller.signal,
-    )
-      .then((fetchedFiles) => {
-        if (controller.signal.aborted) return
+    void executeAbortableRequest({
+      signal: controller.signal,
+      request: () =>
+        fetchRepositoryPullRequestFiles(
+          owner,
+          repoName,
+          selectedPullRequest.number,
+          controller.signal,
+        ),
+      fallbackErrorMessage: 'Failed to load pull request changed files.',
+      onSuccess: (fetchedFiles) => {
         setPrFiles(fetchedFiles)
         setFilesError(null)
         setIsLoadingFiles(false)
-      })
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          return
-        }
-
-        const message =
-          error instanceof Error && error.message
-            ? error.message
-            : 'Failed to load pull request changed files.'
-
+      },
+      onError: (message) => {
         setPrFiles([])
         setFilesError(message)
         setIsLoadingFiles(false)
-      })
+      },
+    })
 
     return () => {
       controller.abort()
@@ -324,31 +309,26 @@ export function NewAnalysis() {
     setIsAnalyzing(true)
     setImpactError(null)
 
-    try {
-      const result = await analyzePullRequestImpact(
-        owner,
-        repoName,
-        selectedPullRequest.number,
-        controller.signal,
-      )
-      if (controller.signal.aborted) return
-
-      setImpactResult(result)
-      setIsAnalyzing(false)
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') {
-        return
-      }
-
-      const message =
-        error instanceof Error && error.message
-          ? error.message
-          : 'Failed to run static impact analysis.'
-
-      setImpactResult(null)
-      setImpactError(message)
-      setIsAnalyzing(false)
-    }
+    await executeAbortableRequest({
+      signal: controller.signal,
+      request: () =>
+        analyzePullRequestImpact(
+          owner,
+          repoName,
+          selectedPullRequest.number,
+          controller.signal,
+        ),
+      fallbackErrorMessage: 'Failed to run static impact analysis.',
+      onSuccess: (result) => {
+        setImpactResult(result)
+        setIsAnalyzing(false)
+      },
+      onError: (message) => {
+        setImpactResult(null)
+        setImpactError(message)
+        setIsAnalyzing(false)
+      },
+    })
   }
 
   const canAnalyze =
@@ -453,6 +433,7 @@ export function NewAnalysis() {
 
         {showImpactSection && selectedPullRequest && (
           <ImpactAnalysisResults
+            repositoryFullName={selectedRepository?.full_name}
             pullRequestNumber={selectedPullRequest.number}
             result={impactResult}
             isLoading={isAnalyzing}
