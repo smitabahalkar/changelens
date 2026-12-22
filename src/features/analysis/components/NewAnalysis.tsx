@@ -6,10 +6,9 @@ import {
   fetchRepositoryPullRequestFiles,
   fetchRepositoryPullRequests,
 } from '../../../services/githubApi.ts'
+import type { SaveAnalysisInput } from '../services/analysisHistory.ts'
 import { executeAbortableRequest } from '../services/asyncRequest.ts'
-import { MOCK_GITHUB_ACCOUNTS } from '../services/mockGitHubData.ts'
 import type {
-  GitHubAccount,
   GitHubPullRequest,
   GitHubPullRequestFile,
   GitHubRepository,
@@ -22,21 +21,19 @@ import { PullRequestPreview } from './PullRequestPreview.tsx'
 import { PullRequestSelect } from './PullRequestSelect.tsx'
 import { RepositorySelect } from './RepositorySelect.tsx'
 
+export interface NewAnalysisProps {
+  onAnalysisCompleted?: (input: SaveAnalysisInput) => void
+}
+
 /**
  * GitHub-first Pull Request analysis screen:
- * Connect GitHub -> Select Repository -> Select Pull Request -> Inspect Changed Files -> Analyze Impact.
+ * Select Repository -> Select Pull Request -> Inspect Changed Files -> Analyze Impact.
  */
-export function NewAnalysis() {
-  const [connectedAccount, setConnectedAccount] =
-    useState<GitHubAccount | null>(MOCK_GITHUB_ACCOUNTS[0])
-  const [isConnecting, setIsConnecting] = useState(false)
-
+export function NewAnalysis({ onAnalysisCompleted }: NewAnalysisProps = {}) {
   const [repositories, setRepositories] = useState<readonly GitHubRepository[]>(
     [],
   )
-  const [isLoadingRepos, setIsLoadingRepos] = useState(
-    Boolean(MOCK_GITHUB_ACCOUNTS[0]),
-  )
+  const [isLoadingRepos, setIsLoadingRepos] = useState(true)
   const [repoError, setRepoError] = useState<string | null>(null)
   const [repoFetchVersion, setRepoFetchVersion] = useState(0)
   const [selectedRepository, setSelectedRepository] =
@@ -63,22 +60,15 @@ export function NewAnalysis() {
   )
   const [impactError, setImpactError] = useState<string | null>(null)
 
-  const timersRef = useRef<number[]>([])
   const analysisAbortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    const activeTimers = timersRef.current
     return () => {
-      for (const timerId of activeTimers) {
-        window.clearTimeout(timerId)
-      }
       analysisAbortRef.current?.abort()
     }
   }, [])
 
   useEffect(() => {
-    if (!connectedAccount) return
-
     const controller = new AbortController()
 
     void executeAbortableRequest({
@@ -100,10 +90,10 @@ export function NewAnalysis() {
     return () => {
       controller.abort()
     }
-  }, [connectedAccount, repoFetchVersion])
+  }, [repoFetchVersion])
 
   useEffect(() => {
-    if (!connectedAccount || !selectedRepository) return
+    if (!selectedRepository) return
 
     const [owner, repoFromFullName] = selectedRepository.full_name.split('/')
     const repoName = repoFromFullName || selectedRepository.name
@@ -133,10 +123,10 @@ export function NewAnalysis() {
     return () => {
       controller.abort()
     }
-  }, [connectedAccount, selectedRepository, prFetchVersion])
+  }, [selectedRepository, prFetchVersion])
 
   useEffect(() => {
-    if (!connectedAccount || !selectedRepository || !selectedPullRequest) return
+    if (!selectedRepository || !selectedPullRequest) return
 
     const [owner, repoFromFullName] = selectedRepository.full_name.split('/')
     const repoName = repoFromFullName || selectedRepository.name
@@ -169,20 +159,7 @@ export function NewAnalysis() {
     return () => {
       controller.abort()
     }
-  }, [
-    connectedAccount,
-    selectedRepository,
-    selectedPullRequest,
-    filesFetchVersion,
-  ])
-
-  const scheduleTimeout = (callback: () => void, delayMs: number) => {
-    const timerId = window.setTimeout(() => {
-      timersRef.current = timersRef.current.filter((id) => id !== timerId)
-      callback()
-    }, delayMs)
-    timersRef.current.push(timerId)
-  }
+  }, [selectedRepository, selectedPullRequest, filesFetchVersion])
 
   const resetPrFilesState = () => {
     setPrFiles([])
@@ -198,44 +175,7 @@ export function NewAnalysis() {
     setImpactError(null)
   }
 
-  const handleConnect = (account: GitHubAccount) => {
-    setIsConnecting(true)
-    resetImpactState()
-
-    scheduleTimeout(() => {
-      setConnectedAccount(account)
-      setRepositories([])
-      setRepoError(null)
-      setIsLoadingRepos(true)
-      setRepoFetchVersion((version) => version + 1)
-      setSelectedRepository(null)
-      setPullRequests([])
-      setIsLoadingPrs(false)
-      setHasLoadedPrs(false)
-      setSelectedPullRequest(null)
-      setPrError(null)
-      resetPrFilesState()
-      setIsConnecting(false)
-    }, 250)
-  }
-
-  const handleDisconnect = () => {
-    setConnectedAccount(null)
-    setRepositories([])
-    setIsLoadingRepos(false)
-    setRepoError(null)
-    setSelectedRepository(null)
-    setPullRequests([])
-    setIsLoadingPrs(false)
-    setHasLoadedPrs(false)
-    setSelectedPullRequest(null)
-    setPrError(null)
-    resetPrFilesState()
-    resetImpactState()
-  }
-
   const handleRetryRepositories = () => {
-    if (!connectedAccount) return
     setIsLoadingRepos(true)
     setRepoError(null)
     setRepoFetchVersion((version) => version + 1)
@@ -322,6 +262,12 @@ export function NewAnalysis() {
       onSuccess: (result) => {
         setImpactResult(result)
         setIsAnalyzing(false)
+        onAnalysisCompleted?.({
+          repository: selectedRepository.full_name,
+          pullNumber: selectedPullRequest.number,
+          pullTitle: selectedPullRequest.title,
+          result,
+        })
       },
       onError: (message) => {
         setImpactResult(null)
@@ -335,12 +281,8 @@ export function NewAnalysis() {
     Boolean(selectedRepository && selectedPullRequest) && !isAnalyzing
 
   const showImpactSection =
-    Boolean(
-      connectedAccount &&
-        selectedRepository &&
-        selectedPullRequest &&
-        !isLoadingPrs,
-    ) && Boolean(isAnalyzing || impactResult || impactError)
+    Boolean(selectedRepository && selectedPullRequest && !isLoadingPrs) &&
+    Boolean(isAnalyzing || impactResult || impactError)
 
   return (
     <div className="new-analysis">
@@ -354,61 +296,54 @@ export function NewAnalysis() {
 
       <div className="workflow-stack">
         <GitHubConnection
-          connectedAccount={connectedAccount}
-          availableAccounts={MOCK_GITHUB_ACCOUNTS}
-          isConnecting={isConnecting}
-          onConnect={handleConnect}
-          onDisconnect={handleDisconnect}
+          isLoading={isLoadingRepos}
+          error={repoError}
+          repositoryCount={repositories.length}
+          onRefresh={handleRetryRepositories}
+          disabled={isAnalyzing}
         />
 
-        {connectedAccount && (
-          <RepositorySelect
-            repositories={repositories}
-            selectedRepository={selectedRepository}
-            onSelectRepository={handleSelectRepository}
-            isLoading={isLoadingRepos}
-            error={repoError}
-            onRetry={handleRetryRepositories}
+        <RepositorySelect
+          repositories={repositories}
+          selectedRepository={selectedRepository}
+          onSelectRepository={handleSelectRepository}
+          isLoading={isLoadingRepos}
+          error={repoError}
+          onRetry={handleRetryRepositories}
+          disabled={isAnalyzing}
+        />
+
+        <section
+          className="panel workflow-section"
+          aria-label="Pull Request selection"
+        >
+          <PullRequestSelect
+            repositoryFullName={selectedRepository?.full_name ?? null}
+            pullRequests={pullRequests}
+            selectedPullRequest={selectedPullRequest}
+            onSelectPullRequest={handleSelectPullRequest}
+            isLoading={isLoadingPrs}
+            hasLoaded={hasLoadedPrs}
+            error={prError}
+            onRetry={handleRetryPullRequests}
             disabled={isAnalyzing}
           />
-        )}
 
-        {connectedAccount && (
-          <section
-            className="panel workflow-section"
-            aria-label="Pull Request selection"
-          >
-            <PullRequestSelect
-              repositoryFullName={selectedRepository?.full_name ?? null}
-              pullRequests={pullRequests}
-              selectedPullRequest={selectedPullRequest}
-              onSelectPullRequest={handleSelectPullRequest}
-              isLoading={isLoadingPrs}
-              hasLoaded={hasLoadedPrs}
-              error={prError}
-              onRetry={handleRetryPullRequests}
-              disabled={isAnalyzing}
-            />
-
-            {selectedPullRequest && !isLoadingPrs && (
-              <PullRequestPreview pullRequest={selectedPullRequest} />
-            )}
-          </section>
-        )}
-
-        {connectedAccount &&
-          selectedRepository &&
-          selectedPullRequest &&
-          !isLoadingPrs && (
-            <PullRequestFiles
-              key={`${selectedRepository.id}-${selectedPullRequest.number}`}
-              pullRequestNumber={selectedPullRequest.number}
-              files={prFiles}
-              isLoading={isLoadingFiles}
-              error={filesError}
-              onRetry={handleRetryFiles}
-            />
+          {selectedPullRequest && !isLoadingPrs && (
+            <PullRequestPreview pullRequest={selectedPullRequest} />
           )}
+        </section>
+
+        {selectedRepository && selectedPullRequest && !isLoadingPrs && (
+          <PullRequestFiles
+            key={`${selectedRepository.id}-${selectedPullRequest.number}`}
+            pullRequestNumber={selectedPullRequest.number}
+            files={prFiles}
+            isLoading={isLoadingFiles}
+            error={filesError}
+            onRetry={handleRetryFiles}
+          />
+        )}
 
         <div className="form-actions">
           <button

@@ -69,16 +69,26 @@ export class GitHubServiceError extends Error {
 
 interface GitHubAppConfig {
   appId: string
-  privateKeyPath: string
+  privateKey?: string
+  privateKeyPath?: string
 }
 
-function readGitHubConfig(): GitHubAppConfig {
-  const appId = process.env.GITHUB_APP_ID?.trim()
-  const privateKeyPath = process.env.GITHUB_PRIVATE_KEY_PATH?.trim()
+export function normalizePrivateKey(rawKey: string): string {
+  return rawKey.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').trim()
+}
+
+export function readGitHubConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): GitHubAppConfig {
+  const appId = env.GITHUB_APP_ID?.trim()
+  const rawPrivateKey = env.GITHUB_PRIVATE_KEY?.trim()
+  const privateKeyPath = env.GITHUB_PRIVATE_KEY_PATH?.trim()
 
   const missing: string[] = []
   if (!appId) missing.push('GITHUB_APP_ID')
-  if (!privateKeyPath) missing.push('GITHUB_PRIVATE_KEY_PATH')
+  if (!rawPrivateKey && !privateKeyPath) {
+    missing.push('GITHUB_PRIVATE_KEY or GITHUB_PRIVATE_KEY_PATH')
+  }
 
   if (missing.length > 0) {
     throw new GitHubServiceError(
@@ -88,13 +98,44 @@ function readGitHubConfig(): GitHubAppConfig {
     )
   }
 
+  if (rawPrivateKey) {
+    const normalizedKey = normalizePrivateKey(rawPrivateKey)
+    if (!normalizedKey) {
+      throw new GitHubServiceError(
+        500,
+        'GITHUB_PRIVATE_KEY_EMPTY',
+        'Configured GITHUB_PRIVATE_KEY environment variable is empty.',
+      )
+    }
+
+    return {
+      appId: appId!,
+      privateKey: normalizedKey,
+    }
+  }
+
   return {
     appId: appId!,
     privateKeyPath: privateKeyPath!,
   }
 }
 
-async function loadPrivateKey(configuredPath: string): Promise<string> {
+export async function loadPrivateKey(
+  config: Pick<GitHubAppConfig, 'privateKey' | 'privateKeyPath'>,
+): Promise<string> {
+  if (config.privateKey) {
+    return config.privateKey
+  }
+
+  const configuredPath = config.privateKeyPath
+  if (!configuredPath) {
+    throw new GitHubServiceError(
+      500,
+      'GITHUB_PRIVATE_KEY_NOT_FOUND',
+      'GitHub private key is not configured.',
+    )
+  }
+
   const resolvedPath = path.isAbsolute(configuredPath)
     ? configuredPath
     : path.resolve(SERVER_ROOT, configuredPath)
@@ -166,11 +207,11 @@ function toSafeGitHubApiError(error: unknown): GitHubServiceError {
  * primary installation without exposing private keys, JWTs, or tokens.
  */
 async function createInstallationOctokit(): Promise<Octokit> {
-  const { appId, privateKeyPath } = readGitHubConfig()
-  const privateKey = await loadPrivateKey(privateKeyPath)
+  const config = readGitHubConfig()
+  const privateKey = await loadPrivateKey(config)
 
   const auth = createAppAuth({
-    appId,
+    appId: config.appId,
     privateKey,
   })
 

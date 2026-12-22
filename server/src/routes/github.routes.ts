@@ -1,5 +1,9 @@
 import { Router, type Request, type Response } from 'express'
 import {
+  createGitHubReadRateLimiter,
+  createImpactAnalysisRateLimiter,
+} from '../middleware/rateLimit.middleware.js'
+import {
   getInstallationRepositories,
   getRepositoryOpenPullRequests,
   getRepositoryPullRequestFiles,
@@ -8,6 +12,10 @@ import {
 } from '../services/github.service.js'
 
 const githubRouter = Router()
+const githubReadRateLimiter = createGitHubReadRateLimiter()
+const impactAnalysisRateLimiter = createImpactAnalysisRateLimiter()
+
+githubRouter.use(githubReadRateLimiter)
 
 function getSingleParam(param: string | string[] | undefined): string {
   return Array.isArray(param) ? (param[0] ?? '') : (param ?? '')
@@ -111,6 +119,7 @@ githubRouter.get(
 
 githubRouter.post(
   '/repositories/:owner/:repo/pulls/:pullNumber/impact',
+  impactAnalysisRateLimiter,
   async (req: Request, res: Response) => {
     const owner = getSingleParam(req.params.owner)
     const repo = getSingleParam(req.params.repo)
