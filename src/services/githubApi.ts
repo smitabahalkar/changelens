@@ -1,5 +1,6 @@
 import type {
   ApiErrorPayload,
+  AppSettingsResponse,
   GitHubPullRequest,
   GitHubPullRequestFile,
   GitHubPullRequestFilesResponse,
@@ -178,4 +179,25 @@ export async function analyzePullRequestImpact(
   }
 
   return data as ImpactAnalysisResult
+}
+
+/**
+ * Fetches safe, non-sensitive backend application and AI configuration metadata.
+ */
+export async function fetchAppSettings(
+  signal?: AbortSignal,
+): Promise<AppSettingsResponse> {
+  const data = await requestGitHubJson<Partial<AppSettingsResponse>>(
+    '/api/settings',
+    'Failed to load application settings',
+    signal,
+  )
+
+  if (!data.app || !data.ai) {
+    throw new GitHubApiError(
+      'Received an invalid settings payload from the backend.',
+    )
+  }
+
+  return data as AppSettingsResponse
 }

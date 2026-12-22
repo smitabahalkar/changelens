@@ -189,3 +189,19 @@ export interface ApiErrorPayload {
   error?: string
   message?: string
 }
+
+export interface SafeAiSettingsSummary {
+  configured: boolean
+  provider: 'openai' | 'gemini' | null
+  providerLabel: string | null
+  model: string | null
+}
+
+export interface AppSettingsResponse {
+  app: {
+    name: string
+    version: string
+    description: string
+  }
+  ai: SafeAiSettingsSummary
+}

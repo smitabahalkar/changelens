@@ -3,6 +3,7 @@ import express from 'express'
 import { resolveTrustProxySetting } from './middleware/rateLimit.middleware.js'
 import githubRouter from './routes/github.routes.js'
 import healthRouter from './routes/health.routes.js'
+import settingsRouter from './routes/settings.routes.js'
 
 const app = express()
 
@@ -22,6 +23,7 @@ app.use(
 app.use(express.json())
 
 app.use('/api', healthRouter)
+app.use('/api', settingsRouter)
 app.use('/api/github', githubRouter)
 
 export default app

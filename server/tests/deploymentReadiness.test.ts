@@ -9,6 +9,7 @@ import {
   createImpactAnalysisRateLimiter,
   resolveTrustProxySetting,
 } from '../src/middleware/rateLimit.middleware.js'
+import { getSafeAppSettings } from '../src/routes/settings.routes.js'
 import {
   GitHubServiceError,
   loadPrivateKey,
@@ -235,4 +236,40 @@ test('GitHub read rate limiter enforces configured env limit and returns 429 JSO
     message:
       'Too many GitHub API requests from this client. Please wait a few minutes and try again.',
   })
+})
+
+test('getSafeAppSettings exposes configured AI provider/model without leaking secrets', () => {
+  const openAiSettings = getSafeAppSettings({
+    AI_PROVIDER: 'openai',
+    OPENAI_API_KEY: 'sk-super-secret-value',
+    OPENAI_MODEL: 'gpt-4o-mini',
+    GITHUB_PRIVATE_KEY: '-----BEGIN RSA PRIVATE KEY-----\nSECRET\n-----END RSA PRIVATE KEY-----',
+  })
+
+  assert.equal(openAiSettings.app.name, 'ChangeLens')
+  assert.ok(openAiSettings.app.version.length > 0)
+  assert.equal(openAiSettings.ai.configured, true)
+  assert.equal(openAiSettings.ai.provider, 'openai')
+  assert.equal(openAiSettings.ai.providerLabel, 'OpenAI')
+  assert.equal(openAiSettings.ai.model, 'gpt-4o-mini')
+
+  const serialized = JSON.stringify(openAiSettings)
+  assert.ok(!serialized.includes('sk-super-secret-value'))
+  assert.ok(!serialized.includes('BEGIN RSA PRIVATE KEY'))
+
+  const geminiSettings = getSafeAppSettings({
+    AI_PROVIDER: 'gemini',
+    GEMINI_API_KEY: 'gemini-secret-key',
+    GEMINI_MODEL: 'gemini-2.5-flash',
+  })
+  assert.equal(geminiSettings.ai.configured, true)
+  assert.equal(geminiSettings.ai.provider, 'gemini')
+  assert.equal(geminiSettings.ai.providerLabel, 'Google Gemini')
+  assert.equal(geminiSettings.ai.model, 'gemini-2.5-flash')
+  assert.ok(!JSON.stringify(geminiSettings).includes('gemini-secret-key'))
+
+  const unconfigured = getSafeAppSettings({})
+  assert.equal(unconfigured.ai.configured, false)
+  assert.equal(unconfigured.ai.provider, null)
+  assert.equal(unconfigured.ai.model, null)
 })

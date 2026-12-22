@@ -6,6 +6,7 @@ import {
   fetchRepositoryPullRequestFiles,
   fetchRepositoryPullRequests,
 } from '../../../services/githubApi.ts'
+import type { SaveAnalysisInput } from '../services/analysisHistory.ts'
 import { executeAbortableRequest } from '../services/asyncRequest.ts'
 import type {
   GitHubPullRequest,
@@ -20,11 +21,15 @@ import { PullRequestPreview } from './PullRequestPreview.tsx'
 import { PullRequestSelect } from './PullRequestSelect.tsx'
 import { RepositorySelect } from './RepositorySelect.tsx'
 
+export interface NewAnalysisProps {
+  onAnalysisCompleted?: (input: SaveAnalysisInput) => void
+}
+
 /**
  * GitHub-first Pull Request analysis screen:
- * Connect GitHub -> Select Repository -> Select Pull Request -> Inspect Changed Files -> Analyze Impact.
+ * Select Repository -> Select Pull Request -> Inspect Changed Files -> Analyze Impact.
  */
-export function NewAnalysis() {
+export function NewAnalysis({ onAnalysisCompleted }: NewAnalysisProps = {}) {
   const [repositories, setRepositories] = useState<readonly GitHubRepository[]>(
     [],
   )
@@ -257,6 +262,12 @@ export function NewAnalysis() {
       onSuccess: (result) => {
         setImpactResult(result)
         setIsAnalyzing(false)
+        onAnalysisCompleted?.({
+          repository: selectedRepository.full_name,
+          pullNumber: selectedPullRequest.number,
+          pullTitle: selectedPullRequest.title,
+          result,
+        })
       },
       onError: (message) => {
         setImpactResult(null)

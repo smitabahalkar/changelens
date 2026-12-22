@@ -1,16 +1,23 @@
 import { Plus } from 'lucide-react'
+import type { SavedAnalysisRecord } from '../../analysis/services/analysisHistory.ts'
 import { QuickStart } from './QuickStart.tsx'
 import { RecentAnalyses } from './RecentAnalyses.tsx'
 
 export interface DashboardProps {
+  recentAnalyses: readonly SavedAnalysisRecord[]
+  onOpenAnalysis: (recordId: string) => void
   onNewAnalysis: () => void
 }
 
 /**
  * ChangeLens Dashboard screen with primary action header, quick-start panel,
- * and recent analyses table.
+ * and recent saved analyses table.
  */
-export function Dashboard({ onNewAnalysis }: DashboardProps) {
+export function Dashboard({
+  recentAnalyses,
+  onOpenAnalysis,
+  onNewAnalysis,
+}: DashboardProps) {
   return (
     <div className="dashboard">
       <header className="dashboard-header">
@@ -32,7 +39,11 @@ export function Dashboard({ onNewAnalysis }: DashboardProps) {
       </header>
 
       <QuickStart onStartAnalysis={onNewAnalysis} />
-      <RecentAnalyses />
+      <RecentAnalyses
+        records={recentAnalyses}
+        onOpenAnalysis={onOpenAnalysis}
+        onNewAnalysis={onNewAnalysis}
+      />
     </div>
   )
 }
