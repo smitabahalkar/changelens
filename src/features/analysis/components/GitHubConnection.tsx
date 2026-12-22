@@ -1,13 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Loader2, LogOut } from 'lucide-react'
-import type { GitHubAccount } from '../types/github.ts'
+import { Loader2, RefreshCw } from 'lucide-react'
 
 export interface GitHubConnectionProps {
-  connectedAccount: GitHubAccount | null
-  availableAccounts: readonly GitHubAccount[]
-  isConnecting: boolean
-  onConnect: (account: GitHubAccount) => void
-  onDisconnect: () => void
+  isLoading: boolean
+  error: string | null
+  repositoryCount: number
+  onRefresh: () => void
+  disabled?: boolean
 }
 
 function GitHubMark() {
@@ -25,41 +23,26 @@ function GitHubMark() {
 }
 
 /**
- * Section 1: Mock GitHub account connection bar with connected/disconnected
- * state and account switching controls.
+ * Section 1: Displays the live backend GitHub App installation connection status.
  */
 export function GitHubConnection({
-  connectedAccount,
-  availableAccounts,
-  isConnecting,
-  onConnect,
-  onDisconnect,
+  isLoading,
+  error,
+  repositoryCount,
+  onRefresh,
+  disabled = false,
 }: GitHubConnectionProps) {
-  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
+  const isConnected = !isLoading && !error
 
-  useEffect(() => {
-    if (!isAccountMenuOpen) return
+  const statusBadgeClass = isConnected
+    ? 'status-badge status-badge--success'
+    : 'status-badge status-badge--muted'
 
-    const handleClickOutside = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setIsAccountMenuOpen(false)
-      }
-    }
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsAccountMenuOpen(false)
-      }
-    }
-
-    document.addEventListener('mousedown', handleClickOutside)
-    window.addEventListener('keydown', handleEscape)
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
-      window.removeEventListener('keydown', handleEscape)
-    }
-  }, [isAccountMenuOpen])
+  const statusLabel = isLoading
+    ? 'Checking'
+    : error
+      ? 'Unavailable'
+      : 'Connected'
 
   return (
     <section
@@ -78,141 +61,53 @@ export function GitHubConnection({
                 id="github-connection-heading"
                 className="form-section-title"
               >
-                GitHub Account
+                GitHub App
               </h2>
-              <span
-                className={
-                  connectedAccount
-                    ? 'status-badge status-badge--success'
-                    : 'status-badge status-badge--muted'
-                }
-              >
+              <span className={statusBadgeClass}>
                 <span className="status-dot" aria-hidden="true" />
-                {connectedAccount ? 'Connected' : 'Disconnected'}
+                {statusLabel}
               </span>
             </div>
 
-            {connectedAccount ? (
-              <p className="github-account-meta">
-                Signed in as{' '}
-                <strong className="account-handle">
-                  @{connectedAccount.username}
-                </strong>{' '}
-                <span className="account-separator">·</span>{' '}
-                {connectedAccount.displayName} ({connectedAccount.workspaceLabel})
+            {isLoading ? (
+              <p className="form-section-description">
+                Connecting to the configured ChangeLens GitHub App installation...
+              </p>
+            ) : error ? (
+              <p className="form-section-description">
+                Unable to reach the configured GitHub App installation. Verify
+                backend credentials and try again.
               </p>
             ) : (
-              <p className="form-section-description">
-                Connect your GitHub account to browse repositories and open pull
-                requests.
+              <p className="github-account-meta">
+                Authenticated via backend GitHub App installation{' '}
+                <span className="account-separator">·</span>{' '}
+                {repositoryCount}{' '}
+                {repositoryCount === 1 ? 'repository' : 'repositories'} accessible
               </p>
             )}
           </div>
         </div>
 
-        <div className="github-actions" ref={menuRef}>
-          {connectedAccount ? (
-            <div className="account-switcher">
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => setIsAccountMenuOpen((open) => !open)}
-                aria-expanded={isAccountMenuOpen}
-                aria-haspopup="menu"
-              >
-                <span>Change Account</span>
-                <ChevronDown size={14} aria-hidden="true" />
-              </button>
-
-              {isAccountMenuOpen && (
-                <div
-                  className="dropdown-panel account-menu"
-                  role="menu"
-                  aria-label="Switch GitHub account"
-                >
-                  <div className="dropdown-section-label">Mock Accounts</div>
-                  {availableAccounts.map((account) => {
-                    const isCurrent = account.id === connectedAccount.id
-                    return (
-                      <button
-                        key={account.id}
-                        type="button"
-                        role="menuitem"
-                        className={
-                          isCurrent
-                            ? 'dropdown-option dropdown-option--selected'
-                            : 'dropdown-option'
-                        }
-                        onClick={() => {
-                          setIsAccountMenuOpen(false)
-                          if (!isCurrent) {
-                            onConnect(account)
-                          }
-                        }}
-                      >
-                        <div className="account-option-main">
-                          <span className="account-option-avatar">
-                            {account.avatarInitials}
-                          </span>
-                          <div className="account-option-text">
-                            <span className="dropdown-option-title">
-                              {account.displayName}
-                            </span>
-                            <span className="dropdown-option-sub">
-                              @{account.username} · {account.workspaceLabel}
-                            </span>
-                          </div>
-                        </div>
-                        {isCurrent && (
-                          <Check
-                            size={14}
-                            className="option-check-icon"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </button>
-                    )
-                  })}
-
-                  <div className="dropdown-divider" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="dropdown-option dropdown-option--danger"
-                    onClick={() => {
-                      setIsAccountMenuOpen(false)
-                      onDisconnect()
-                    }}
-                  >
-                    <span className="disconnect-label">
-                      <LogOut size={14} aria-hidden="true" />
-                      Disconnect GitHub
-                    </span>
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={isConnecting}
-              onClick={() => onConnect(availableAccounts[0])}
-            >
-              {isConnecting ? (
-                <>
-                  <Loader2
-                    size={15}
-                    className="spin-icon"
-                    aria-hidden="true"
-                  />
-                  <span>Connecting...</span>
-                </>
-              ) : (
-                <span>Connect GitHub</span>
-              )}
-            </button>
-          )}
+        <div className="github-actions">
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={isLoading || disabled}
+            onClick={onRefresh}
+          >
+            {isLoading ? (
+              <>
+                <Loader2 size={14} className="spin-icon" aria-hidden="true" />
+                <span>Refreshing...</span>
+              </>
+            ) : (
+              <>
+                <RefreshCw size={14} aria-hidden="true" />
+                <span>{error ? 'Retry' : 'Refresh'}</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
     </section>

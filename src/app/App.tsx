@@ -38,6 +38,7 @@ function App() {
           <p className="placeholder-subtitle">
             {PLACEHOLDER_LABELS[activeScreen]}
           </p>
+          <p className="form-section-description">Planned for post-MVP.</p>
         </section>
       )}
 

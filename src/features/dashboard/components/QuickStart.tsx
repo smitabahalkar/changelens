@@ -20,8 +20,9 @@ export function QuickStart({ onStartAnalysis }: QuickStartProps) {
             Analyze your latest code changes
           </h2>
           <p className="quick-start-description">
-            Submit a Git diff and relevant source files to evaluate blast
-            radius, risk level, and recommended test coverage before merging.
+            Select a connected GitHub repository and open pull request to trace
+            downstream code impact, behavioral risks, and recommended regression
+            tests before merging.
           </p>
         </div>
       </div>

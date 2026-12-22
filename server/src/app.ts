@@ -1,9 +1,12 @@
 import cors from 'cors'
 import express from 'express'
+import { resolveTrustProxySetting } from './middleware/rateLimit.middleware.js'
 import githubRouter from './routes/github.routes.js'
 import healthRouter from './routes/health.routes.js'
 
 const app = express()
+
+app.set('trust proxy', resolveTrustProxySetting())
 
 const allowedOrigins = (process.env.CLIENT_ORIGIN ?? 'http://localhost:5173')
   .split(',')
