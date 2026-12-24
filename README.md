@@ -105,14 +105,41 @@ flowchart TD
 
 ## Screenshots
 
-Screenshots will be added to `docs/screenshots/` for the following views:
+### Dashboard
 
-- **Dashboard & Recent Analyses** (`docs/screenshots/dashboard.png`)
-- **New Analysis & PR Diff Viewer** (`docs/screenshots/new-analysis.png`)
-- **Change Impact Report & AI Risk Analysis** (`docs/screenshots/impact-report.png`)
-- **Analysis History & Settings** (`docs/screenshots/history-settings.png`)
+*Quick-start entry point and recent saved pull request analyses.*
 
-To display screenshots in this README once captured, save the PNG files in `docs/screenshots/` and embed them with standard Markdown image syntax (for example, `![ChangeLens Dashboard](docs/screenshots/dashboard.png)`).
+![ChangeLens Dashboard](docs/screenshots/Dashboard.png)
+
+### New Analysis
+
+*Live GitHub App connection status, repository picker, and open pull request selection.*
+
+![New Analysis — Repository and Pull Request Selection](docs/screenshots/New_Analysis_01.png)
+
+*Pull request preview with expandable changed files and syntax-highlighted diffs.*
+
+![New Analysis — Changed Files and Diff Viewer](docs/screenshots/New_Analysis_02.png)
+
+*Change Impact Report quick overview, Before You Merge checks, and AI behavioral risk findings.*
+
+![New Analysis — Change Impact Report and AI Risk Analysis](docs/screenshots/New_Analysis_03.png)
+
+*Expandable Technical Evidence drawer with multi-level dependency tree, changed-file AST details, and coverage warnings.*
+
+![New Analysis — Technical Evidence and Dependency Tree](docs/screenshots/New_Analysis_04.png)
+
+### Analysis History
+
+*Locally persisted pull request impact reports with quick reopen and delete actions.*
+
+![ChangeLens Analysis History](docs/screenshots/Analysis_History.png)
+
+### Settings
+
+*Live GitHub App installation status, safe backend AI provider metadata, and application details.*
+
+![ChangeLens Settings](docs/screenshots/Settings.png)
 
 ---
 
